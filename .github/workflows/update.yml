@@ -1,0 +1,45 @@
+name: Update index data
+
+# Keeps index-data.js current by appending the latest daily index
+# closes from Yahoo Finance. Historical levels never change, so only the tail
+# is touched.
+
+on:
+  schedule:
+    # 13:00 UTC = 18:30 IST, on weekdays - after Indian markets close (15:30 IST).
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch: {}   # allow manual runs from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-index-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest index closes
+        run: python update_index_data.py
+
+      - name: Commit if changed
+        run: |
+          if [[ -n "$(git status --porcelain index-data.js)" ]]; then
+            git config user.name  "index-data-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add index-data.js
+            git commit -m "chore: refresh index data ($(date -u +%Y-%m-%d))"
+            git push
+          else
+            echo "index-data.js unchanged - nothing to commit."
+          fi
